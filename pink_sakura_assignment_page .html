@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CUDA 实习题目整理</title>
+  <style>
+    :root {
+      --bg: rgb(245, 204, 245);
+      --panel: rgb(246, 233, 162);
+      --ink: #2d2440;
+      --muted: rgba(45, 36, 64, 0.72);
+      --glass: rgba(255, 255, 255, 0.28);
+      --border: rgba(255, 255, 255, 0.58);
+      --shadow: rgba(98, 48, 112, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 8%, rgba(255,255,255,0.45), transparent 28%),
+        radial-gradient(circle at 80% 10%, rgba(255,255,255,0.32), transparent 24%),
+        linear-gradient(135deg, var(--bg), rgb(250, 220, 250));
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.2) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.15) 1px, transparent 1px);
+      background-size: 44px 44px;
+      opacity: 0.8;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 2;
+      width: min(1120px, calc(100% - 36px));
+      margin: 0 auto;
+      padding: 42px 0 80px;
+    }
+
+    .glass {
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, rgba(255,255,255,0.46), rgba(255,255,255,0.16));
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow: 0 28px 70px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.65);
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 34px;
+      padding: 44px;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 260px;
+      height: 260px;
+      right: -80px;
+      top: -90px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(246,233,162,0.75), transparent 64%);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      padding: 9px 15px;
+      border-radius: 999px;
+      background: rgba(246,233,162,0.62);
+      border: 1px solid rgba(255,255,255,0.62);
+      font-size: 14px;
+      letter-spacing: 0.06em;
+    }
+
+    h1 {
+      margin: 20px 0 12px;
+      font-size: clamp(34px, 7vw, 70px);
+      line-height: 1.04;
+      letter-spacing: -0.05em;
+    }
+
+    .hero p {
+      max-width: 820px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.8;
+    }
+
+    .nav {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .nav a {
+      text-decoration: none;
+      color: var(--ink);
+      padding: 11px 16px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      transition: transform 0.25s ease, background 0.25s ease;
+    }
+
+    .nav a:hover { transform: translateY(-3px); background: rgba(255,255,255,0.45); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px;
+      margin-top: 30px;
+    }
+
+    .panel,
+    .panel-wrap {
+      position: relative;
+      min-height: 260px;
+      border-radius: 30px;
+      padding: 28px;
+      background: linear-gradient(145deg, rgba(246,233,162,0.96), rgba(246,233,162,0.76));
+      border: 1px solid rgba(255,255,255,0.64);
+      box-shadow: 0 18px 46px rgba(98, 48, 112, 0.18), inset 0 1px 0 rgba(255,255,255,0.7);
+      overflow: hidden;
+      color: var(--ink);
+      text-decoration: none;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .panel { display: block; cursor: pointer; }
+    .panel-wrap.wide, .panel.wide { grid-column: 1 / -1; }
+
+    .panel:hover,
+    .panel-wrap:hover,
+    .mini:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 24px 60px rgba(98, 48, 112, 0.24), inset 0 1px 0 rgba(255,255,255,0.72);
+    }
+
+    .panel h2,
+    .panel-wrap h2 { margin: 0 0 14px; font-size: 26px; }
+
+    .panel p, .panel li,
+    .panel-wrap p, .panel-wrap li { color: rgba(45,36,64,0.82); line-height: 1.72; }
+
+    .panel ul, .panel-wrap ul { padding-left: 20px; margin: 12px 0 0; }
+
+    .tag, .hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 8px 10px 0;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.48);
+      border: 1px solid rgba(255,255,255,0.52);
+      font-size: 13px;
+      color: rgba(45,36,64,0.78);
+    }
+
+    .hint { margin-top: 14px; }
+
+    .open-all {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: 30px;
+      font-size: 0;
+    }
+
+    .panel-content,
+    .code-list,
+    .hint { position: relative; z-index: 2; }
+
+    .code-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .mini {
+      display: block;
+      padding: 16px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.44);
+      border: 1px solid rgba(255,255,255,0.56);
+      color: var(--ink);
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .mini strong { display: block; margin-bottom: 7px; }
+
+    pre {
+      margin: 14px 0 0;
+      padding: 18px;
+      border-radius: 20px;
+      background: rgba(45, 36, 64, 0.94);
+      color: #fff7d8;
+      overflow-x: auto;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre;
+    }
+
+    .footer {
+      margin-top: 30px;
+      padding: 22px 26px;
+      border-radius: 26px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .sakura {
+      position: fixed;
+      top: -40px;
+      right: -40px;
+      z-index: 1;
+      width: 16px;
+      height: 16px;
+      pointer-events: none;
+      opacity: 0.82;
+      animation-name: fall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+
+    .sakura::before, .sakura::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 18px;
+      border-radius: 12px 12px 12px 0;
+      background: rgba(255, 183, 213, 0.9);
+      transform-origin: bottom right;
+      box-shadow: 0 0 8px rgba(255,255,255,0.55);
+    }
+
+    .sakura::before { transform: rotate(25deg); }
+    .sakura::after { transform: rotate(115deg); }
+
+    @keyframes fall {
+      0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+      10% { opacity: 0.82; }
+      100% { transform: translate3d(-115vw, 110vh, 0) rotate(540deg); opacity: 0.18; }
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 26px;
+      background: rgba(45, 36, 64, 0.34);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .modal:target { display: flex; }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      cursor: default;
+    }
+
+    .modal-card {
+      position: relative;
+      z-index: 2;
+      width: min(980px, 100%);
+      max-height: min(82vh, 760px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: 28px;
+      border: 1px solid rgba(255,255,255,0.68);
+      background: linear-gradient(145deg, rgba(255,255,255,0.58), rgba(255,255,255,0.22));
+      box-shadow: 0 28px 90px rgba(45, 36, 64, 0.34);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 20px;
+      background: rgba(246,233,162,0.78);
+      border-bottom: 1px solid rgba(255,255,255,0.55);
+    }
+
+    .modal-header h3 { margin: 0; font-size: 20px; line-height: 1.35; }
+
+    .close-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255,255,255,0.72);
+      border-radius: 999px;
+      padding: 9px 14px;
+      color: var(--ink);
+      background: rgba(255,255,255,0.48);
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    .modal pre {
+      margin: 0;
+      border-radius: 0;
+      max-height: calc(82vh - 74px);
+    }
+
+    .ripple {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      background: rgba(255,255,255,0.48);
+      border: 1px solid rgba(255,255,255,0.84);
+      animation: ripple 760ms ease-out forwards;
+      z-index: 9999;
+    }
+
+    @keyframes ripple {
+      to { width: 150px; height: 150px; opacity: 0; }
+    }
+
+    @media (max-width: 780px) {
+      .shell { width: min(100% - 24px, 1120px); padding-top: 22px; }
+      .hero { padding: 28px; border-radius: 26px; }
+      .grid { grid-template-columns: 1fr; gap: 18px; }
+      .panel, .panel-wrap { padding: 22px; border-radius: 24px; }
+      .modal { padding: 14px; }
+      .modal-header { align-items: flex-start; flex-direction: column; }
+      .close-btn { align-self: flex-end; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sakura" style="animation-duration:17s; animation-delay:0s; right:8vw;"></div>
+  <div class="sakura" style="animation-duration:22s; animation-delay:3s; right:18vw;"></div>
+  <div class="sakura" style="animation-duration:19s; animation-delay:7s; right:4vw;"></div>
+  <div class="sakura" style="animation-duration:25s; animation-delay:10s; right:30vw;"></div>
+  <div class="sakura" style="animation-duration:21s; animation-delay:14s; right:12vw;"></div>
+
+  <main class="shell">
+    <section class="hero glass">
+      <span class="eyebrow">🌸 CUDA 实习题目整理 · 网页版</span>
+      <h1>粉紫玻璃质感<br>实习内容展示页</h1>
+      <p>这个版本使用 CSS 的 <strong>:target</strong> 打开代码窗口，不依赖 JavaScript 触发弹窗。点击任意实习板块或小卡片，即可直接打开对应代码。</p>
+      <nav class="nav" aria-label="页面导航">
+        <a href="#practice1">实习一</a>
+        <a href="#practice2">实习二</a>
+        <a href="#practice3">实习三</a>
+        <a href="#practice4">实习四</a>
+        <a href="#practice5">实习五</a>
+      </nav>
+    </section>
+
+    <section class="grid">
+      <a class="panel" id="practice1" href="#code-dist1d">
+        <h2>01 实习一：一维距离 dist1d_v3</h2>
+        <span class="tag">CUDA</span><span class="tag">result.csv</span><span class="tag">result.bin</span>
+        <p>在 [a, b] 区间生成 99 等分数组 x[100]，以 ref = 0.5 为参考点，每个线程计算一个元素到参考点的距离。</p>
+        <ul>
+          <li>每线程块 32 个线程，gridSize = 4。</li>
+          <li>线程索引：i = blockIdx.x * blockDim.x + threadIdx.x。</li>
+          <li>距离公式：d = |x[i] - 0.5|。</li>
+        </ul>
+        <span class="hint">👆 点击整个板块查看 dist1d_v3 代码</span>
+      </a>
+
+      <a class="panel" href="#code-mandelbrot">
+        <h2>02 实习一：Mandelbrot 集</h2>
+        <span class="tag">CPU 串行</span><span class="tag">mandel.dat</span>
+        <p>使用复二次多项式迭代计算 Mandelbrot 集，将 800 × 600 像素映射到复平面，并把迭代次数保存为二进制文件。</p>
+        <ul>
+          <li>gcc mandelbrot.c -o mandel。</li>
+          <li>运行后生成 mandel.dat。</li>
+          <li>使用 numpy + matplotlib 显示图像。</li>
+        </ul>
+        <span class="hint">👆 点击整个板块查看 Mandelbrot 代码</span>
+      </a>
+
+      <article class="panel-wrap wide" id="practice2">
+        <a class="open-all" href="#code-practice2">打开实习二代码合集</a>
+        <div class="panel-content">
+          <h2>03 实习二：二维网格与一维卷积</h2>
+          <p>点击大板块空白处查看实习二索引；点击下面的小卡片查看对应题目代码。</p>
+        </div>
+        <div class="code-list">
+          <a class="mini" href="#code-flashlight"><strong>17. flashlight 距离着色</strong><p>二维网格中每个线程计算一个点到 int2 pos 的距离。</p></a>
+          <a class="mini" href="#code-dd1d"><strong>18. 全局内存一阶导数</strong><p>中心差分公式，N = 150，保存 results.csv。</p></a>
+          <a class="mini" href="#code-dd1d1000"><strong>19. 三点公式一阶导数</strong><p>计算区间 1000 等分，比较更小步长误差。</p></a>
+          <a class="mini" href="#code-dd2shared"><strong>20. 共享内存二阶导数</strong><p>共享内存计算二阶导数，保存 dd_1d_shared.dat。</p></a>
+        </div>
+      </article>
+
+      <a class="panel" id="practice3" href="#code-sharedIndex">
+        <h2>04 实习三：共享内存与索引剪切</h2>
+        <span class="tag">ddKernel</span><span class="tag">idxClip</span><span class="tag">flatten</span>
+        <p>实现一维共享内存数据读取，并编写一维、二维索引剪切设备函数。</p>
+        <span class="hint">👆 点击整个板块查看代码</span>
+      </a>
+
+      <a class="panel" id="practice4" href="#code-dist3d">
+        <h2>05 实习四：三维距离 dist_3d</h2>
+        <span class="tag">int3 pos</span><span class="tag">8 × 8 × 8</span>
+        <p>在三维网格中为每个线程分配一个网格点，并计算该点到参考点 pos 的三维空间距离。</p>
+        <span class="hint">👆 点击整个板块查看 dist_3d 代码</span>
+      </a>
+
+      <article class="panel-wrap wide" id="practice5">
+        <a class="open-all" href="#code-practice5">打开实习五代码合集</a>
+        <div class="panel-content">
+          <h2>06 实习五：Functor 与 Thrust</h2>
+          <p>点击大板块空白处查看实习五索引；点击下面的小卡片查看对应题目代码。</p>
+        </div>
+        <div class="code-list">
+          <a class="mini" href="#code-functor"><strong>11. DistanceFrom 仿函数</strong><p>同时支持 CPU / GPU 调用的一维距离函数对象。</p></a>
+          <a class="mini" href="#code-thrustNorm"><strong>12. Thrust 向量模长</strong><p>使用 thrust::inner_product 计算向量内积并开方。</p></a>
+        </div>
+      </article>
+    </section>
+
+    <div class="footer glass">点击页面任意位置会出现水滴涟漪；点击阅读板块可浏览对应代码；樱花从右上角缓慢飘向左下角。</div>
+  </main>
+
+  <section class="modal" id="code-dist1d">
+    <a class="modal-backdrop" href="#practice1"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习一 11：dist1d_v3.cu</h3><a class="close-btn" href="#practice1">关闭</a></div>
+      <pre><code>// dist1d_v3.cu
+#include &lt;stdio.h&gt;
+#include &lt;math.h&gt;
+
+__global__ void distKernel(float *x, float *out, int N, float ref) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; N) {
+        out[i] = fabsf(x[i] - ref);
+    }
+}
+
+int main() {
+    int N = 100;
+    float ref = 0.5f;
+    float h_x[100];
+    float h_out[100];
+
+    for (int i = 0; i &lt; N; i++) {
+        h_x[i] = (float)i / (N - 1);
+    }
+
+    float *d_x, *d_out;
+    cudaMalloc((void**)&amp;d_x, N * sizeof(float));
+    cudaMalloc((void**)&amp;d_out, N * sizeof(float));
+    cudaMemcpy(d_x, h_x, N * sizeof(float), cudaMemcpyHostToDevice);
+
+    int blockSize = 32;
+    int gridSize = (N + blockSize - 1) / blockSize;
+    distKernel&lt;&lt;&lt;gridSize, blockSize&gt;&gt;&gt;(d_x, d_out, N, ref);
+
+    cudaMemcpy(h_out, d_out, N * sizeof(float), cudaMemcpyDeviceToHost);
+
+    FILE *fp = fopen("result.csv", "w");
+    for (int i = 0; i &lt; N; i++) {
+        fprintf(fp, "%f
+", h_out[i]);
+    }
+    fclose(fp);
+
+    FILE *fb = fopen("result.bin", "wb");
+    fwrite(h_out, sizeof(float), N, fb);
+    fclose(fb);
+
+    cudaFree(d_x);
+    cudaFree(d_out);
+    return 0;
+}</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-mandelbrot">
+    <a class="modal-backdrop" href="#practice1"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习一 12：mandelbrot.c</h3><a class="close-btn" href="#practice1">关闭</a></div>
+      <pre><code>// mandelbrot.c
+#include &lt;stdio.h&gt;
+
+int main() {
+    int width = 800;
+    int height = 600;
+    int max_iter = 1000;
+    float data[800 * 600];
+
+    for (int y = 0; y &lt; height; y++) {
+        for (int x = 0; x &lt; width; x++) {
+            float cr = (x - width / 2.0f) / 200.0f;
+            float ci = (y - height / 2.0f) / 200.0f;
+            float zr = 0.0f, zi = 0.0f;
+            int iter = 0;
+
+            while (zr * zr + zi * zi &lt; 4.0f &amp;&amp; iter &lt; max_iter) {
+                float tmp = zr * zr - zi * zi + cr;
+                zi = 2 * zr * zi + ci;
+                zr = tmp;
+                iter++;
+            }
+            data[y * width + x] = (float)iter;
+        }
+    }
+
+    FILE *fp = fopen("mandel.dat", "wb");
+    fwrite(data, sizeof(float), width * height, fp);
+    fclose(fp);
+    return 0;
+}</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-practice2">
+    <a class="modal-backdrop" href="#practice2"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习二：代码合集索引</h3><a class="close-btn" href="#practice2">关闭</a></div>
+      <pre><code>本板块包含 4 个小卡片：
+
+17. flashlight 距离着色
+18. 全局内存一阶导数
+19. 三点公式一阶导数
+20. 共享内存二阶导数
+
+点击对应小卡片可打开相应代码。</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-flashlight">
+    <a class="modal-backdrop" href="#practice2"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习二 17：flashlightKernel.cu</h3><a class="close-btn" href="#practice2">关闭</a></div>
+      <pre><code>#include &lt;stdio.h&gt;
+#include &lt;math.h&gt;
+#include &lt;cuda_runtime.h&gt;
+
+__global__ void flashlightKernel(float *out, int W, int H, int2 pos) {
+    int x = blockIdx.x * blockDim.x + threadIdx.x;
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+
+    if (x &lt; W &amp;&amp; y &lt; H) {
+        int idx = y * W + x;
+        float dx = x - pos.x;
+        float dy = y - pos.y;
+        out[idx] = sqrtf(dx * dx + dy * dy);
+    }
+}
+
+int main() {
+    int W = 800, H = 600;
+    float *h_out = new float[W * H];
+    float *d_out;
+    cudaMalloc(&amp;d_out, W * H * sizeof(float));
+
+    dim3 block(32, 32);
+    dim3 grid((W + block.x - 1) / block.x,
+              (H + block.y - 1) / block.y);
+    int2 pos = {400, 300};
+
+    flashlightKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_out, W, H, pos);
+    cudaDeviceSynchronize();
+    cudaMemcpy(h_out, d_out, W * H * sizeof(float), cudaMemcpyDeviceToHost);
+
+    FILE *fp = fopen("flash.dat", "wb");
+    fwrite(h_out, sizeof(float), W * H, fp);
+    fclose(fp);
+
+    cudaFree(d_out);
+    delete[] h_out;
+    return 0;
+}</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-dd1d">
+    <a class="modal-backdrop" href="#practice2"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习二 18：全局内存一阶导数</h3><a class="close-btn" href="#practice2">关闭</a></div>
+      <pre><code>#include &lt;stdio.h&gt;
+#include &lt;cuda_runtime.h&gt;
+#include &lt;math.h&gt;
+
+__global__ void dd1d(float *in, float *out, int N, float h) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &gt; 0 &amp;&amp; i &lt; N - 1) {
+        out[i] = (in[i + 1] - in[i - 1]) / (2 * h);
+    }
+}
+
+int main() {
+    int N = 150;
+    float a = 0.0f, b = 1.0f;
+    float h = (b - a) / (N - 1);
+    float h_in[150], h_out[150];
+
+    for (int i = 0; i &lt; N; i++) {
+        h_in[i] = sinf(a + i * h);
+        h_out[i] = 0.0f;
+    }
+
+    float *d_in, *d_out;
+    cudaMalloc(&amp;d_in, N * sizeof(float));
+    cudaMalloc(&amp;d_out, N * sizeof(float));
+    cudaMemcpy(d_in, h_in, N * sizeof(float), cudaMemcpyHostToDevice);
+
+    int blockSize = 32;
+    int gridSize = (N + blockSize - 1) / blockSize;
+    dd1d&lt;&lt;&lt;gridSize, blockSize&gt;&gt;&gt;(d_in, d_out, N, h);
+    cudaMemcpy(h_out, d_out, N * sizeof(float), cudaMemcpyDeviceToHost);
+
+    FILE *fp = fopen("results.csv", "w");
+    for (int i = 0; i &lt; N; i++) fprintf(fp, "%f
+", h_out[i]);
+    fclose(fp);
+
+    cudaFree(d_in);
+    cudaFree(d_out);
+    return 0;
+}</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-dd1d1000">
+    <a class="modal-backdrop" href="#practice2"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习二 19：三点公式一阶导数 N=1000</h3><a class="close-btn" href="#practice2">关闭</a></div>
+      <pre><code>// 核函数与第 18 题相同，主要修改 N = 1000。
+#include &lt;stdio.h&gt;
+#include &lt;cuda_runtime.h&gt;
+#include &lt;math.h&gt;
+
+__global__ void dd1d_three_point(float *in, float *out, int N, float h) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &gt; 0 &amp;&amp; i &lt; N - 1) {
+        out[i] = (in[i + 1] - in[i - 1]) / (2.0f * h);
+    }
+}
+
+int main() {
+    int N = 1000;
+    float a = 0.0f, b = 1.0f;
+    float h = (b - a) / (N - 1);
+    // 后续 CPU/GPU 内存分配、核函数调用、保存 results.csv 与第 18 题一致。
+    return 0;
+}</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-dd2shared">
+    <a class="modal-backdrop" href="#practice2"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习二 20：共享内存二阶导数</h3><a class="close-btn" href="#practice2">关闭</a></div>
+      <pre><code>#include &lt;stdio.h&gt;
+#include &lt;cuda_runtime.h&gt;
+#include &lt;math.h&gt;
+
+__global__ void dd2d_shared(float *in, float *out, int N, float h) {
+    extern __shared__ float s[];
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int tid = threadIdx.x;
+
+    if (i &lt; N) s[tid] = in[i];
+    __syncthreads();
+
+    if (i &gt; 0 &amp;&amp; i &lt; N - 1 &amp;&amp; tid &gt; 0 &amp;&amp; tid &lt; blockDim.x - 1) {
+        out[i] = (s[tid + 1] - 2.0f * s[tid] + s[tid - 1]) / (h * h);
+    }
+}
+
+int main() {
+    int N = 1000;
+    float a = 0.0f, b = 1.0f;
+    float h = (b - a) / (N - 1);
+    // 初始化输入数组、分配 GPU 内存后：
+    // dd2d_shared&lt;&lt;&lt;gridSize, blockSize, blockSize * sizeof(float)&gt;&gt;&gt;(d_in, d_out, N, h);
+    // 将结果写入 dd_1d_shared.dat。
+    return 0;
+}</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-sharedIndex">
+    <a class="modal-backdrop" href="#practice3"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习三：ddKernel / idxClip / flatten</h3><a class="close-btn" href="#practice3">关闭</a></div>
+      <pre><code>#include &lt;cuda_runtime.h&gt;
+#define RAD 1
+
+__device__ int idxClip(int idx, int idxMax) {
+    if (idx &lt; 0) return 0;
+    if (idx &gt; idxMax) return idxMax;
+    return idx;
+}
+
+__device__ int flatten(int col, int row, int width, int height) {
+    if (col &lt; 0) col = 0;
+    if (col &gt;= width) col = width - 1;
+    if (row &lt; 0) row = 0;
+    if (row &gt;= height) row = height - 1;
+    return row * width + col;
+}
+
+__global__ void ddKernel(const float *d_in, float *d_out, int size) {
+    extern __shared__ float s_in[];
+    int tid = threadIdx.x;
+    int i = blockIdx.x * blockDim.x + tid;
+
+    if (i &lt; size) s_in[tid + RAD] = d_in[i];
+
+    if (tid &lt; RAD) {
+        int idx = i - RAD;
+        s_in[tid] = (idx &gt;= 0) ? d_in[idx] : d_in[0];
+    }
+
+    if (tid &gt;= blockDim.x - RAD) {
+        int idx = i + RAD;
+        s_in[tid + 2 * RAD] = (idx &lt; size) ? d_in[idx] : d_in[size - 1];
+    }
+
+    __syncthreads();
+
+    if (i &lt; size) {
+        d_out[i] = (s_in[tid + RAD + 1] - s_in[tid + RAD - 1]) / 2.0f;
+    }
+}</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-dist3d">
+    <a class="modal-backdrop" href="#practice4"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习四 18：dist_3d.cu</h3><a class="close-btn" href="#practice4">关闭</a></div>
+      <pre><code>#include &lt;stdio.h&gt;
+#include &lt;cuda_runtime.h&gt;
+#include &lt;math.h&gt;
+
+__global__ void dist3DKernel(float *out, int W, int H, int D, int3 pos) {
+    int x = blockIdx.x * blockDim.x + threadIdx.x;
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+    int z = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (x &lt; W &amp;&amp; y &lt; H &amp;&amp; z &lt; D) {
+        int idx = z * W * H + y * W + x;
+        float dx = x - pos.x;
+        float dy = y - pos.y;
+        float dz = z - pos.z;
+        out[idx] = sqrtf(dx * dx + dy * dy + dz * dz);
+    }
+}
+
+int main() {
+    int W = 64, H = 64, D = 64;
+    float *h_out = new float[W * H * D];
+    float *d_out;
+    cudaMalloc(&amp;d_out, W * H * D * sizeof(float));
+
+    dim3 block(8, 8, 8);
+    dim3 grid((W + block.x - 1) / block.x,
+              (H + block.y - 1) / block.y,
+              (D + block.z - 1) / block.z);
+    int3 pos = {W / 2, H / 2, D / 2};
+
+    dist3DKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_out, W, H, D, pos);
+    cudaDeviceSynchronize();
+    cudaMemcpy(h_out, d_out, W * H * D * sizeof(float), cudaMemcpyDeviceToHost);
+
+    cudaFree(d_out);
+    delete[] h_out;
+    return 0;
+}</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-practice5">
+    <a class="modal-backdrop" href="#practice5"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习五：代码合集索引</h3><a class="close-btn" href="#practice5">关闭</a></div>
+      <pre><code>本板块包含 2 个小卡片：
+
+11. DistanceFrom 仿函数
+12. Thrust 向量模长
+
+点击对应小卡片可打开相应代码。</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-functor">
+    <a class="modal-backdrop" href="#practice5"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习五 11：DistanceFrom 仿函数</h3><a class="close-btn" href="#practice5">关闭</a></div>
+      <pre><code>#include &lt;cmath&gt;
+#include &lt;cuda_runtime.h&gt;
+
+struct DistanceFrom {
+    float mRef;
+    int mN;
+
+    __host__ __device__
+    DistanceFrom(float ref, int n) : mRef(ref), mN(n) {}
+
+    __host__ __device__
+    float operator()(int x) const {
+        float t = static_cast&lt;float&gt;(x) / (mN - 1);
+        return sqrtf((t - mRef) * (t - mRef));
+    }
+};</code></pre>
+    </div>
+  </section>
+
+  <section class="modal" id="code-thrustNorm">
+    <a class="modal-backdrop" href="#practice5"></a>
+    <div class="modal-card">
+      <div class="modal-header"><h3>实习五 12：Thrust 向量模长</h3><a class="close-btn" href="#practice5">关闭</a></div>
+      <pre><code>#include &lt;thrust/device_vector.h&gt;
+#include &lt;thrust/inner_product.h&gt;
+#include &lt;cmath&gt;
+#include &lt;iostream&gt;
+
+int main() {
+    int N = 1024 * 1024;
+    thrust::device_vector&lt;float&gt; dvec(N, 1.0f);
+
+    float result = thrust::inner_product(
+        dvec.begin(), dvec.end(),
+        dvec.begin(),
+        0.0f
+    );
+
+    float norm = std::sqrt(result);
+    std::cout &lt;&lt; "Vector norm = " &lt;&lt; norm &lt;&lt; std::endl;
+    return 0;
+}</code></pre>
+    </div>
+  </section>
+
+  <script>
+    document.addEventListener("click", function (event) {
+      var ripple = document.createElement("span");
+      ripple.className = "ripple";
+      ripple.style.left = event.clientX + "px";
+      ripple.style.top = event.clientY + "px";
+      document.body.appendChild(ripple);
+      setTimeout(function () { ripple.remove(); }, 800);
+    });
+  </script>
+</body>
+</html>
